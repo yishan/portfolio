@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="13" fill="none" stroke="#c63c26" stroke-width="1.5" stroke-dasharray="1 4.2" stroke-linecap="round"/>
-  <circle cx="16" cy="16" r="4.5" fill="#c63c26"/>
+  <style>
+    .bg { fill: #1a1917; stroke: none; }
+    .glyph { fill: none; stroke: #faf9f5; }
+    .dot { fill: #e05a42; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #161513; stroke: #45423d; stroke-width: 1.4; }
+      .glyph { stroke: #e8e6e1; }
+    }
+  </style>
+  <rect class="bg" x="2" y="2" width="28" height="28" rx="6"/>
+  <path class="glyph" d="M7.5 9.2L13.5 16.5L19.5 9.2M13.5 16.5V22.8" stroke-width="3.3" stroke-linecap="square" stroke-linejoin="miter"/>
+  <circle class="dot" cx="22.6" cy="21.6" r="2.9"/>
 </svg>
