@@ -57,7 +57,32 @@ const json = (body, status = 200, extra = {}) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra },
   });
 
-const authorized = (req, env) => Boolean(env.ADMIN_TOKEN) && req.headers.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`;
+const encoder = new TextEncoder();
+
+function timingSafeEqual(a, b) {
+  if (typeof crypto.subtle.timingSafeEqual === 'function') {
+    return crypto.subtle.timingSafeEqual(a, b);
+  }
+  const viewA = new Uint8Array(a);
+  const viewB = new Uint8Array(b);
+  if (viewA.byteLength !== viewB.byteLength) return false;
+  let diff = 0;
+  for (let i = 0; i < viewA.byteLength; i++) {
+    diff |= viewA[i] ^ viewB[i];
+  }
+  return diff === 0;
+}
+
+async function authorized(req, env) {
+  if (typeof env?.ADMIN_TOKEN !== 'string' || !env.ADMIN_TOKEN) return false;
+  const header = req.headers.get('Authorization');
+  if (!header) return false;
+  const [actual, expected] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(header)),
+    crypto.subtle.digest('SHA-256', encoder.encode(`Bearer ${env.ADMIN_TOKEN}`)),
+  ]);
+  return timingSafeEqual(actual, expected);
+}
 
 export default {
   async scheduled(event, env, ctx) {
@@ -78,7 +103,7 @@ export default {
       return json(body, 200, { 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': '*' });
     }
 
-    if (!authorized(req, env)) return json({ error: 'not found' }, 404);
+    if (!(await authorized(req, env))) return json({ error: 'not found' }, 404);
 
     if (req.method === 'POST' && pathname.startsWith('/run/')) {
       const task = pathname.slice(5);
