@@ -2,6 +2,7 @@
 export const prerender = false;
 
 import Article from '../layouts/Article.astro';
+import DataTable from '../components/DataTable.astro';
 import { getListen } from '../data/collected.js';
 
 const data = await getListen();
@@ -226,25 +227,33 @@ const pending = (n) => `记录中 · 第 ${Math.min(n, MIN_DAYS)} / ${MIN_DAYS} 
     </p>
     {genres && genreRows.length ? (
       <>
-        <div class="ls-scroll ls-fig">
-          <div class="mono genre" role="table" aria-label="三个时段艺人的流派占比">
-            <span role="columnheader"></span>
-            {TERMS.map((t) => <span class="genre-head" role="columnheader">{t.label}</span>)}
-            {genreRows.map((f) => (
-              <>
-                <span class="genre-label" role="rowheader" title={f.examples.length ? `比如 ${f.examples.join('、')}` : undefined}>
-                  {f.label}
-                </span>
-                {f.share.map((v) => (
-                  <span class="genre-cell" role="cell">
+        <DataTable class="ls-fig" tableClass="genre" caption="三个时段艺人的流派占比">
+          <colgroup slot="colgroup">
+            <col class="genre-col-label" />
+            <col />
+            <col />
+            <col />
+          </colgroup>
+          <tr slot="head">
+            <th scope="col"><span class="sr-only">流派</span></th>
+            {TERMS.map((t) => <th scope="col" class="genre-head">{t.label}</th>)}
+          </tr>
+          {genreRows.map((f) => (
+            <tr>
+              <th scope="row" class="genre-label" title={f.examples.length ? `比如 ${f.examples.join('、')}` : undefined}>
+                {f.label}
+              </th>
+              {f.share.map((v) => (
+                <td>
+                  <span class="genre-cell">
                     <span class="genre-bar" aria-hidden="true">{genreBar(v)}</span>
                     <span class="genre-pct">{v ? `${Math.round(v * 100)}%` : ''}</span>
                   </span>
-                ))}
-              </>
-            ))}
-          </div>
-        </div>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </DataTable>
         <p class="mono ls-cap">
           {rising && rising.delta > 0 && points(rising.delta) > 0 && `从一年到最近四周，${rising.label}多了 ${points(rising.delta)} 个百分点`}{falling && falling.delta < 0 && points(falling.delta) > 0 && `，${falling.label}少了 ${points(falling.delta)} 个`}{rising && rising.delta > 0 && points(rising.delta) > 0 ? '。' : ''}有流派标签的艺人：{TERMS.map((t) => `${t.label} ${genres.terms[t.key].covered}/${genres.terms[t.key].total}`).join(' · ')}
         </p>
@@ -533,17 +542,17 @@ const pending = (n) => `记录中 · 第 ${Math.min(n, MIN_DAYS)} / ${MIN_DAYS} 
   }
 
   /* 02 流派：三列 ASCII 横条 */
-  .genre {
-    display: grid;
-    grid-template-columns: 9.5em repeat(3, 1fr);
-    gap: 4px 2ch;
-    font-size: 12px;
-    line-height: 1.9;
-    color: var(--ink-2);
+  :global(table.genre) {
+    table-layout: fixed;
+    --dt-col-gap: 2ch;
+    --dt-row-gap: 4px;
+    --dt-head-gap: 8px;
+  }
+  .genre-col-label {
+    width: calc(9.5em + 2ch);
   }
   .genre-head {
     color: var(--ink-2);
-    margin-bottom: 4px;
   }
   .genre-label {
     font-family: var(--sans);
@@ -564,8 +573,8 @@ const pending = (n) => `记录中 · 第 ${Math.min(n, MIN_DAYS)} / ${MIN_DAYS} 
     color: var(--ink-2);
     letter-spacing: 0;
   }
-  /* 网格每行 4 格，第 4 格是短期：最近的一列颜色深一些 */
-  .genre-cell:nth-child(4n) .genre-bar {
+  /* 每行最后一格是短期：最近的一列颜色深一些 */
+  :global(.genre) tbody td:last-child .genre-bar {
     color: var(--ink-2);
   }
   .genre-pct {
@@ -777,12 +786,14 @@ const pending = (n) => `记录中 · 第 ${Math.min(n, MIN_DAYS)} / ${MIN_DAYS} 
   }
 
   /* 每张图进入视野后从淡里浮现，0.6 秒。只有脚本加上 .rv 才隐藏 */
-  .rv .ls-fig {
+  .rv .ls-fig,
+  .rv :global(.ls-fig) {
     opacity: 0;
     translate: 0 4px;
     transition: opacity 0.6s ease, translate 0.6s ease;
   }
-  .rv.rv-in .ls-fig {
+  .rv.rv-in .ls-fig,
+  .rv.rv-in :global(.ls-fig) {
     opacity: 1;
     translate: 0 0;
   }

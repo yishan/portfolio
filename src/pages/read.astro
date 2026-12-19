@@ -2,6 +2,7 @@
 export const prerender = false;
 
 import Article from '../layouts/Article.astro';
+import DataTable from '../components/DataTable.astro';
 import { getRead } from '../data/collected.js';
 
 const data = await getRead();
@@ -98,24 +99,37 @@ const notePeak = Math.max(1, ...data.notebooks.top.map((b) => b.highlights));
   <section class="rd-sec" aria-labelledby="rd-01">
     <h2 class="rd-h" id="rd-01">每年读多久</h2>
     <p class="rd-sub">一行一年，中间十二格是十二个月，格子越深读得越久。</p>
-    <div class="rd-scroll rd-fig">
-      <div class="mono yr" role="table" aria-label="每年每月的阅读时长">
-        <span role="columnheader"></span>
-        <span class="yr-m yr-mh" role="columnheader">{Array.from({ length: 12 }, (_, i) => <span>{i % 3 === 0 ? i + 1 : ''}</span>)}</span>
-        <span role="columnheader"></span>
-        <span role="columnheader"></span>
-        {years.map((y) => (
-          <>
-            <span class="yr-y" role="rowheader">{y.year}</span>
-            <span class="yr-m" role="cell">
+    <DataTable class="rd-fig" tableClass="yr" caption="每年每月的阅读时长">
+      <colgroup slot="colgroup">
+        <col class="yr-col-y" />
+        <col class="yr-col-m" />
+        <col class="yr-col-bar" />
+        <col class="yr-col-n" />
+      </colgroup>
+      <tr slot="head">
+        <th scope="col"><span class="sr-only">年份</span></th>
+        <th scope="col">
+          <span class="sr-only">月份</span>
+          <span class="yr-m yr-mh" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, i) => <span>{i % 3 === 0 ? i + 1 : ''}</span>)}
+          </span>
+        </th>
+        <th scope="col"><span class="sr-only">年度时长图示</span></th>
+        <th scope="col"><span class="sr-only">总时长与天数</span></th>
+      </tr>
+      {years.map((y) => (
+        <tr>
+          <th scope="row" class="yr-y">{y.year}</th>
+          <td>
+            <span class="yr-m">
               {y.months.map((s, i) => <span title={`${y.year}.${pad(i + 1)} · ${hrs(s)}`}>{monthShade(s)}</span>)}
             </span>
-            <span class="yr-bar" role="cell" aria-hidden="true">{bar(y.s, yearPeak, 24)}</span>
-            <span class="yr-n" role="cell">{Math.round(y.s / 3600)} 小时<span class="yr-d"> · {y.days} 天</span></span>
-          </>
-        ))}
-      </div>
-    </div>
+          </td>
+          <td class="yr-bar"><span aria-hidden="true">{bar(y.s, yearPeak, 24)}</span></td>
+          <td class="yr-n">{Math.round(y.s / 3600)} 小时<span class="yr-d"> · {y.days} 天</span></td>
+        </tr>
+      ))}
+    </DataTable>
     <p class="mono rd-cap">读得最多的是 {topYear.year} 年，{Math.round(topYear.s / 3600)} 小时 · {SHADES.join(' ')} 由少到多</p>
   </section>
 
@@ -313,14 +327,19 @@ const notePeak = Math.max(1, ...data.notebooks.top.map((b) => b.highlights));
   }
 
   /* 01 每年 */
-  .yr {
-    display: grid;
-    grid-template-columns: 4ch auto 1fr 18ch;
-    gap: 2px 2ch;
-    align-items: baseline;
-    font-size: 12px;
-    line-height: 1.9;
-    color: var(--ink-2);
+  :global(table.yr) {
+    table-layout: fixed;
+    --dt-col-gap: 2ch;
+    --dt-row-gap: 2px;
+  }
+  .yr-col-y {
+    width: 6ch;
+  }
+  .yr-col-m {
+    width: calc(210px + 2ch);
+  }
+  .yr-col-n {
+    width: 18ch;
   }
   .yr-m.yr-mh {
     font-size: 10px;
@@ -351,7 +370,7 @@ const notePeak = Math.max(1, ...data.notebooks.top.map((b) => b.highlights));
     overflow: hidden;
     white-space: nowrap;
   }
-  .yr-n {
+  :global(.prose) :global(.yr) .yr-n {
     color: var(--ink);
     text-align: right;
     white-space: nowrap;
@@ -500,12 +519,14 @@ const notePeak = Math.max(1, ...data.notebooks.top.map((b) => b.highlights));
     text-align: right;
   }
 
-  .rv .rd-fig {
+  .rv .rd-fig,
+  .rv :global(.rd-fig) {
     opacity: 0;
     translate: 0 4px;
     transition: opacity 0.6s ease, translate 0.6s ease;
   }
-  .rv.rv-in .rd-fig {
+  .rv.rv-in .rd-fig,
+  .rv.rv-in :global(.rd-fig) {
     opacity: 1;
     translate: 0 0;
   }

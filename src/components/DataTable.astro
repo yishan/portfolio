@@ -1,0 +1,71 @@
+---
+// 紧凑等宽数据表：原生语义 HTML <table> + 横向滚动容器，覆盖 Article .prose 的默认表格样式
+const { caption, ariaLabel, class: className, tableClass } = Astro.props;
+---
+
+<div class:list={['data-table-scroll', className]}>
+  <table class:list={['mono', 'data-table', tableClass]} aria-label={!caption ? ariaLabel : undefined}>
+    {caption && <caption class="sr-only">{caption}</caption>}
+    <slot name="colgroup" />
+    <thead>
+      <slot name="head" />
+    </thead>
+    <tbody>
+      <slot />
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .data-table-scroll {
+    position: relative;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .data-table,
+  :global(.prose) .data-table {
+    border-collapse: collapse;
+    margin: 0;
+    width: 100%;
+    min-width: 600px;
+    font-size: 12px;
+    line-height: 1.9;
+    color: var(--ink-2);
+  }
+
+  .data-table :global(th),
+  .data-table :global(td),
+  :global(.prose) .data-table :global(th),
+  :global(.prose) .data-table :global(td) {
+    padding: 0 var(--dt-col-gap, 2ch) 0 0;
+    text-align: left;
+    vertical-align: baseline;
+  }
+
+  .data-table :global(th:last-child),
+  .data-table :global(td:last-child),
+  :global(.prose) .data-table :global(th:last-child),
+  :global(.prose) .data-table :global(td:last-child) {
+    padding-right: 0;
+  }
+
+  .data-table :global(thead th),
+  .data-table :global(thead td),
+  :global(.prose) .data-table :global(thead th),
+  :global(.prose) .data-table :global(thead td) {
+    padding-bottom: var(--dt-head-gap, var(--dt-row-gap, 2px));
+  }
+
+  .data-table :global(tbody tr + tr th),
+  .data-table :global(tbody tr + tr td),
+  :global(.prose) .data-table :global(tbody tr + tr th),
+  :global(.prose) .data-table :global(tbody tr + tr td) {
+    padding-top: var(--dt-row-gap, 2px);
+  }
+
+  .data-table :global(th),
+  :global(.prose) .data-table :global(th) {
+    font-weight: 400;
+  }
+</style>
