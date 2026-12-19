@@ -93,14 +93,14 @@ export const typewriter = () => ({
     const base = PZ + 0.18 - s.feed * LINE;
     s.lines.forEach((len, k) => {
       const z = base + (k + 1) * LINE;
-      if (z < PZ + 0.72) out += line([x, left, z], [x, left + len, z], 'lo');
+      if (z < PZ + 0.72) out += line([x, left, z], [x, left + len, z]);
     });
     if (s.len > 0.005) out += line([x, left, base], [x, left + s.len, base], 'accent');
     out += draw(platen(c));
     const [k0, k1] = knobs(c);
     out += draw(k0) + draw(k1);
     // 键盘：由远到近
-    KEYS.forEach((k, i) => (out += draw(key(k, clamp(s.press[i])), s.press[i] > 0.2)));
+    KEYS.forEach((k, i) => (out += draw(key(k, clamp(s.press[i])))));
     out += draw(space(clamp(s.spacePress)));
     return out;
   },

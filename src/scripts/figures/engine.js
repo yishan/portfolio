@@ -6,19 +6,17 @@
 const C30 = Math.cos(Math.PI / 6);
 const VIEW = [1, 1, 1];
 const CREASE = Math.cos((25 * Math.PI) / 180);
-// 本投影不缩短坐标轴，球体投影成半径 r·√1.5 的圆
-export const SPHERE = Math.sqrt(1.5);
 
 export const proj = ([x, y, z]) => [(x - y) * C30, (x + y) * 0.5 - z];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (v) => {
   const l = Math.hypot(...v) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 const f2 = (n) => n.toFixed(2);
-export const pts = (list) => list.map((p) => proj(p).map(f2).join(',')).join(' ');
+const pts = (list) => list.map((p) => proj(p).map(f2).join(',')).join(' ');
 
 export const rect = (a0, a1, b0, b1) => [[a0, b0], [a0, b1], [a1, b1], [a1, b0]];
 export function circle(cx, cy, r, n = 20) {
@@ -31,13 +29,12 @@ export function circle(cx, cy, r, n = 20) {
 }
 
 // 二维截面沿 e 拉伸成凸棱柱。toWorld(a, b, e) → [x, y, z]。
-// open0 / open1：该端面是切口（不画面、不画端面棱），用于把部件切成"露在外面的一段"。
-export function prism(profile, e0, e1, toWorld, { cls = '', open0 = false, open1 = false } = {}) {
+export function prism(profile, e0, e1, toWorld) {
   const ring0 = profile.map(([a, b]) => toWorld(a, b, e0));
   const ring1 = profile.map(([a, b]) => toWorld(a, b, e1));
   const n = profile.length;
-  const cap0 = { v: [...ring0].reverse(), open: open0 };
-  const cap1 = { v: ring1, open: open1 };
+  const cap0 = { v: [...ring0].reverse() };
+  const cap1 = { v: ring1 };
   const sides = [];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
@@ -56,44 +53,26 @@ export function prism(profile, e0, e1, toWorld, { cls = '', open0 = false, open1
   const edges = [];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    if (!open0) edges.push([ring0[i], ring0[j], cap0, sides[i]]);
-    if (!open1) edges.push([ring1[i], ring1[j], cap1, sides[i]]);
+    edges.push([ring0[i], ring0[j], cap0, sides[i]]);
+    edges.push([ring1[i], ring1[j], cap1, sides[i]]);
     edges.push([ring0[j], ring1[j], sides[i], sides[j]]);
   }
-  return { faces, edges, cls, ring0, ring1 };
+  return { faces, edges };
 }
 
 export function line(a, b, cls = '') {
   const [x1, y1] = proj(a);
   const [x2, y2] = proj(b);
-  return `<line class="${cls}" x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}"/>`;
-}
-export const polyline = (list, cls = '') => `<polyline class="nf ${cls}" points="${pts(list)}"/>`;
-export const polygon = (list, cls = '') => `<polygon class="${cls}" points="${pts(list)}"/>`;
-export function sphere(c, r, cls = '') {
-  const [x, y] = proj(c);
-  return `<circle class="${cls}" cx="${f2(x)}" cy="${f2(y)}" r="${f2(r * SPHERE)}"/>`;
+  return `<line${cls ? ` class="${cls}"` : ''} x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}"/>`;
 }
 
-// hi：整件用最深的墨色描边（表示正在被操作的部件）
-export function draw(p, hi = false) {
+export function draw(p) {
   let out = '';
-  for (const f of p.faces) if (f.vis && !f.open) out += `<polygon class="fo ${p.cls}" points="${pts(f.v)}"/>`;
+  for (const f of p.faces) if (f.vis) out += `<polygon class="fo" points="${pts(f.v)}"/>`;
   for (const [a, b, fa, fb] of p.edges) {
-    const va = fa.vis && !fa.open;
-    const vb = fb.vis && !fb.open;
-    let k = null;
-    if (fa.open || fb.open) k = va || vb ? 'sil' : null;
-    else if (va !== vb) k = 'sil';
-    else if (va && dot(fa.n, fb.n) < CREASE) k = 'mid';
-    if (k) out += line(a, b, `${k}${hi ? ' hi' : ''} ${p.cls}`);
+    if (fa.vis !== fb.vis || (fa.vis && dot(fa.n, fb.n) < CREASE)) out += line(a, b);
   }
   return out;
-}
-
-// 被同一形状遮住的区域：返回只在 shape 投影内显示内容的 <g>
-export function clipped(id, shape, inner) {
-  return `<clipPath id="${id}"><polygon points="${pts(shape)}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`;
 }
 
 // 阻尼弹簧，按真实时间积分（与刷新率无关）。参照 Hairline 的做法：k 为刚度、c 为阻尼，
@@ -119,15 +98,9 @@ export function spring(s, key, goal, dt, { k = 70, c = 16 } = {}) {
 // 按时间衰减：每过 tau 毫秒剩 1/e
 export const decay = (x, dt, tau) => x * Math.exp(-dt / tau);
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-export const smooth = (a, b, x) => {
-  const t = clamp((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-
-let uidSeq = 0;
 
 // 挂载一个图形。fig = { label, bounds() → 三维点数组, init() → state,
-//   step(state, input) → 是否需要重绘, render(state, uid) → svg 字符串, still?(state) }
+//   step(state, input) → 是否需要重绘, render(state) → svg 字符串, still?(state) }
 // input = { near: 0–1 指针接近度, sx, sy: 指针在投影坐标里的位置（无指针时为 null）,
 //   idle: 久未操作, pinned: 点击锁定, t, dt }
 export function mount(el, fig, { trigger = el.parentElement, reach = 1.6 } = {}) {
@@ -137,7 +110,6 @@ export function mount(el, fig, { trigger = el.parentElement, reach = 1.6 } = {})
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', el.dataset.label || fig.label || '');
-  const uid = `fg${++uidSeq}`;
 
   const b = [Infinity, Infinity, -Infinity, -Infinity];
   for (const p of fig.bounds()) {
@@ -156,10 +128,10 @@ export function mount(el, fig, { trigger = el.parentElement, reach = 1.6 } = {})
   const state = fig.init();
   if (still) {
     fig.still?.(state);
-    svg.innerHTML = fig.render(state, uid);
+    svg.innerHTML = fig.render(state);
     return;
   }
-  svg.innerHTML = fig.render(state, uid);
+  svg.innerHTML = fig.render(state);
 
   const input = { near: 0, sx: null, sy: null, idle: true, pinned: false, t: 0, dt: 16 };
   let lastPointer = -1e9;
@@ -199,7 +171,7 @@ export function mount(el, fig, { trigger = el.parentElement, reach = 1.6 } = {})
     prev = t;
     input.t = t;
     input.idle = !input.pinned && t - lastPointer > 5000;
-    if (fig.step(state, input)) svg.innerHTML = fig.render(state, uid);
+    if (fig.step(state, input)) svg.innerHTML = fig.render(state);
   }
   requestAnimationFrame(frame);
 }

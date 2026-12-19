@@ -334,7 +334,7 @@ const navLinks = [
     height: 100%;
     overflow: visible;
   }
-  .fig :global(:is(polygon, polyline, line, circle)) {
+  .fig :global(:is(polygon, line)) {
     fill: var(--paper);
     stroke: var(--ink-2);
     stroke-width: 0.9;
@@ -346,9 +346,7 @@ const navLinks = [
     stroke: var(--paper);
     stroke-width: 0.6;
   }
-  .fig :global(.nf) { fill: none; }
   .fig :global(.accent) { stroke: var(--vermillion); }
-  .fig :global(.fo.accent) { fill: var(--vermillion); }
   @media (max-width: 720px) {
     .fig { display: none; }
   }
