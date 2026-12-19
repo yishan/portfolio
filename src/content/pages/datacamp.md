@@ -8,7 +8,7 @@ aliases:
 ---
 ## DataCamp DA Professional Certification
 
-![8585a1d4-85b5-4b70-b9c5-b59af4a5962e](/assets/8585a1d4-85b5-4b70-b9c5-b59af4a5962e.png)
+![8585a1d4-85b5-4b70-b9c5-b59af4a5962e](../../assets/8585a1d4-85b5-4b70-b9c5-b59af4a5962e.png)
 
 去年赶在 DataCamp 订阅过期前先后完成了数据分析的 Associate 和 Professional 两个认证，还算是有些收获。
 
