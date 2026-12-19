@@ -43,7 +43,7 @@ export async function buildListen(env) {
   const db = env.DB;
   const [totals, artistCount, days, week, artistPlays, sources, latestRow, dates] = await db.batch([
     db.prepare('SELECT count(*) AS plays, count(DISTINCT track_id) AS tracks FROM plays'),
-    db.prepare("SELECT count(DISTINCT json_extract(a.value, '$.id')) AS n FROM plays, json_each(plays.track, '$.artists') AS a"),
+    db.prepare('SELECT count(DISTINCT artist_id) AS n FROM play_artists'),
     db.prepare(`SELECT date(played_at, ${BJ}) AS d, count(*) AS c FROM plays GROUP BY d ORDER BY d`),
     // 星期（周一 = 0）× 小时
     db.prepare(
@@ -51,7 +51,7 @@ export async function buildListen(env) {
     ),
     // 合作曲目给每位署名艺人各记一次
     db.prepare(
-      "SELECT json_extract(a.value, '$.id') AS id, json_extract(a.value, '$.name') AS name, count(*) AS count FROM plays, json_each(plays.track, '$.artists') AS a GROUP BY id ORDER BY count DESC, name LIMIT 15",
+      'SELECT artist_id AS id, artist_name AS name, count(*) AS count FROM play_artists GROUP BY artist_id ORDER BY count DESC, name LIMIT 15',
     ),
     db.prepare("SELECT coalesce(context_type, 'direct') AS k, count(*) AS c FROM plays GROUP BY k"),
     db.prepare('SELECT date, data FROM snapshots ORDER BY date DESC LIMIT 1'),

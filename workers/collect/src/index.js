@@ -9,26 +9,59 @@
 //   GET  /status                    最近的运行记录（需要 token）
 //   POST /run/<任务名>               手动跑一次（需要 token）
 //   GET  /export/plays.jsonl         完整播放历史，备份用（需要 token）
-import { kvGet, kvSet, logRun } from './db.js';
+import { beijingDay, kvGet, kvSet, logRun } from './db.js';
 import { fetchPlays, snapshotTop, AuthError } from './spotify.js';
 import { lookupGenres } from './genres.js';
 import { buildListen } from './listen.js';
 import { buildRead } from './weread.js';
 
-const TASKS = {
-  async hourly(env) {
-    const plays = await fetchPlays(env);
+async function maybeRebuildListen(env, changed, deps = {}) {
+  const _kvGet = deps.kvGet ?? kvGet;
+  const _kvSet = deps.kvSet ?? kvSet;
+  const _buildListen = deps.buildListen ?? buildListen;
+  const _beijingDay = deps.beijingDay ?? beijingDay;
+
+  if (!changed) {
+    const raw = await _kvGet(env.DB, 'listen.json');
+    if (raw) {
+      try {
+        const cached = JSON.parse(raw);
+        if (cached && typeof cached === 'object' && cached.until === _beijingDay()) {
+          return { listen: cached, rebuilt: false };
+        }
+      } catch {
+        // 缓存损坏时回退重算
+      }
+    }
+  }
+
+  const listen = await _buildListen(env);
+  await _kvSet(env.DB, 'listen.json', JSON.stringify(listen));
+  return { listen, rebuilt: true };
+}
+
+export const TASKS = {
+  async hourly(env, deps = {}) {
+    const _fetchPlays = deps.fetchPlays ?? fetchPlays;
+    const _lookupGenres = deps.lookupGenres ?? lookupGenres;
+    const plays = await _fetchPlays(env);
     // MusicBrainz 偶尔出错不影响播放记录
-    const genres = await lookupGenres(env).catch((e) => ({ error: e.message }));
-    const listen = await buildListen(env);
-    await kvSet(env.DB, 'listen.json', JSON.stringify(listen));
-    return { ...plays, genres, total_plays: listen.plays };
+    const genres = await _lookupGenres(env).catch((e) => ({ error: e.message }));
+    const changed = (plays.added ?? 0) > 0 || (genres.found ?? 0) > 0;
+    const { listen, rebuilt } = await maybeRebuildListen(env, changed, deps);
+    return { ...plays, genres, total_plays: listen.plays, rebuilt };
   },
-  async 'spotify-daily'(env) {
-    const snap = await snapshotTop(env);
-    const listen = await buildListen(env);
-    await kvSet(env.DB, 'listen.json', JSON.stringify(listen));
-    return { ...snap, plays: listen.plays, days: listen.daily.length, snapshots: listen.trend.dates.length };
+  async 'spotify-daily'(env, deps = {}) {
+    const _snapshotTop = deps.snapshotTop ?? snapshotTop;
+    const snap = await _snapshotTop(env);
+    const { listen, rebuilt } = await maybeRebuildListen(env, Boolean(snap.saved), deps);
+    return {
+      ...snap,
+      plays: listen.plays,
+      days: listen.daily?.length ?? 0,
+      snapshots: listen.trend?.dates?.length ?? 0,
+      rebuilt,
+    };
   },
   async 'weread-daily'(env) {
     const read = await buildRead(env);
