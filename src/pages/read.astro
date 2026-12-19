@@ -14,6 +14,15 @@ const hrs = (s) => (s >= 3600 ? `${Math.round(s / 3600)} 小时` : `${Math.max(1
 const bar = (v, peak, width, ch = '█') => (v ? ch.repeat(Math.max(1, Math.round((v / peak) * width))) : '·');
 // 书名去掉括号里的副标题和营销语
 const short = (t) => t.replace(/[（(【].*$/, '').trim() || t;
+const safeUrl = (url, title) => {
+  const fallback = `https://weread.qq.com/web/search/books?keyword=${encodeURIComponent(title ?? '')}`;
+  if (typeof url !== 'string') return fallback;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch {}
+  return fallback;
+};
 const SHADES = ['·', '░', '▒', '▓', '█'];
 
 // 01 每年：从第一年有记录的那年起
@@ -159,7 +168,7 @@ const notePeak = Math.max(1, ...data.notebooks.top.map((b) => b.highlights));
     <ol class="mono rows rd-fig">
       {data.longest.map((b) => (
         <li class="row">
-          <span class="row-t"><a href={b.link} title={b.title}>{short(b.title)}</a><span class="row-a"> · {b.author}</span></span>
+          <span class="row-t"><a href={safeUrl(b.link, b.title)} title={b.title} rel="noopener noreferrer">{short(b.title)}</a><span class="row-a"> · {b.author}</span></span>
           <span class="row-bar" aria-hidden="true">{bar(b.s, longPeak, 18, '▇')}</span>
           <span class="row-n">{hrs(b.s)}</span>
         </li>
@@ -228,7 +237,7 @@ const notePeak = Math.max(1, ...data.notebooks.top.map((b) => b.highlights));
     <ol class="mono rows rd-fig">
       {data.notebooks.top.map((b) => (
         <li class="row note-row">
-          <span class="row-t"><a href={b.link} title={b.title}>{short(b.title)}</a></span>
+          <span class="row-t"><a href={safeUrl(b.link, b.title)} title={b.title} rel="noopener noreferrer">{short(b.title)}</a></span>
           <span class="row-bar" aria-hidden="true">{bar(b.highlights, notePeak, 12, '▇')}</span>
           <span class="row-n">{b.highlights}<span class="row-a"> 划线{b.thoughts ? ` · ${b.thoughts} 想法` : ''}</span></span>
         </li>
@@ -243,7 +252,7 @@ const notePeak = Math.max(1, ...data.notebooks.top.map((b) => b.highlights));
       {data.shelf.recent.map((b) => (
         <li class="recent-row">
           <span class="recent-d">{dot(b.date).slice(5)}</span>
-          <span class="row-t"><a href={b.link} title={b.title}>{short(b.title)}</a><span class="row-a"> · {b.author}</span></span>
+          <span class="row-t"><a href={safeUrl(b.link, b.title)} title={b.title} rel="noopener noreferrer">{short(b.title)}</a><span class="row-a"> · {b.author}</span></span>
           <span class="recent-s">{b.finished ? '读完' : '在读'}</span>
         </li>
       ))}
