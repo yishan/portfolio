@@ -5,6 +5,18 @@ import { kvGet, kvSet } from './db.js';
 
 const VERSION = '1.0.3';
 
+export function safeBookUrl(url, title) {
+  const fallback = `https://weread.qq.com/web/search/books?keyword=${encodeURIComponent(title ?? '')}`;
+  if (typeof url !== 'string') return fallback;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch {
+    // 忽略非法 URL，回退到搜索链接
+  }
+  return fallback;
+}
+
 export async function buildRead(env) {
   const KEY = env.WEREAD_API_KEY;
   if (!KEY) throw new Error('WEREAD_API_KEY missing');
@@ -28,7 +40,7 @@ export async function buildRead(env) {
   // 私密阅读的书：不出现在页面上
   const secret = new Set(shelf.books.filter((b) => b.secret).map((b) => b.bookId));
   const open = (b) => b && !secret.has(b.bookId);
-  const link = (b) => b.deepLink ?? `https://weread.qq.com/web/search/books?keyword=${encodeURIComponent(b.title)}`;
+  const link = (b) => safeBookUrl(b?.deepLink, b?.title);
 
   // 每年、每月：从注册那年起逐年查 annually；已结束的年份缓存在 D1
   const since = day(overall.registTime);
