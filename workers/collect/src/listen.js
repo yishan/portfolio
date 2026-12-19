@@ -3,7 +3,6 @@
 import { beijingDay } from './db.js';
 
 const TERMS = ['short_term', 'medium_term', 'long_term'];
-const BJ = "'+8 hours'";
 
 // 细分流派按关键词归到大类，先匹配先得
 const FAMILIES = [
@@ -41,22 +40,20 @@ const isrcCC = (isrc) => (isrc ? isrc.slice(0, 2).toUpperCase() : null);
 
 export async function buildListen(env) {
   const db = env.DB;
-  const [totals, artistCount, days, week, artistPlays, sources, latestRow, dates] = await db.batch([
-    db.prepare('SELECT count(*) AS plays, count(DISTINCT track_id) AS tracks FROM plays'),
-    db.prepare("SELECT count(DISTINCT json_extract(a.value, '$.id')) AS n FROM plays, json_each(plays.track, '$.artists') AS a"),
-    db.prepare(`SELECT date(played_at, ${BJ}) AS d, count(*) AS c FROM plays GROUP BY d ORDER BY d`),
+  const [trackCount, artistCount, days, week, artistPlays, sources, latestRow, dates] = await db.batch([
+    db.prepare('SELECT count(*) AS tracks FROM play_tracks'),
+    db.prepare('SELECT count(*) AS n FROM play_artists'),
+    db.prepare('SELECT date AS d, count AS c FROM play_daily ORDER BY date'),
     // 星期（周一 = 0）× 小时
-    db.prepare(
-      `SELECT (CAST(strftime('%w', played_at, ${BJ}) AS INTEGER) + 6) % 7 AS w, CAST(strftime('%H', played_at, ${BJ}) AS INTEGER) AS h, count(*) AS c FROM plays GROUP BY w, h`,
-    ),
+    db.prepare('SELECT weekday AS w, hour AS h, count AS c FROM play_week'),
     // 合作曲目给每位署名艺人各记一次
-    db.prepare(
-      "SELECT json_extract(a.value, '$.id') AS id, json_extract(a.value, '$.name') AS name, count(*) AS count FROM plays, json_each(plays.track, '$.artists') AS a GROUP BY id ORDER BY count DESC, name LIMIT 15",
-    ),
-    db.prepare("SELECT coalesce(context_type, 'direct') AS k, count(*) AS c FROM plays GROUP BY k"),
+    db.prepare('SELECT artist_id AS id, name, count FROM play_artists ORDER BY count DESC, name LIMIT 15'),
+    db.prepare('SELECT source AS k, count AS c FROM play_sources'),
     db.prepare('SELECT date, data FROM snapshots ORDER BY date DESC LIMIT 1'),
     db.prepare('SELECT date FROM snapshots ORDER BY date'),
   ]);
+
+  const totalPlays = days.results.reduce((sum, r) => sum + r.c, 0);
 
   // 每天的播放数：从第一条记录到今天逐日排开，没听的日子记 0
   const byDay = new Map(days.results.map((r) => [r.d, r.c]));
@@ -141,8 +138,8 @@ export async function buildListen(env) {
     generated_at: new Date().toISOString(),
     since: daily[0]?.date ?? null,
     until: today,
-    plays: totals.results[0].plays,
-    tracks: totals.results[0].tracks,
+    plays: totalPlays,
+    tracks: trackCount.results[0].tracks,
     artists: artistCount.results[0].n,
     sources: Object.fromEntries(sources.results.map((r) => [r.k, r.c])),
     daily,

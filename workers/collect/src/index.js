@@ -9,33 +9,76 @@
 //   GET  /status                    最近的运行记录（需要 token）
 //   POST /run/<任务名>               手动跑一次（需要 token）
 //   GET  /export/plays.jsonl         完整播放历史，备份用（需要 token）
-import { kvGet, kvSet, logRun } from './db.js';
+import { beijingDay, kvGet, kvSet, logRun } from './db.js';
 import { fetchPlays, snapshotTop, AuthError } from './spotify.js';
 import { lookupGenres } from './genres.js';
 import { buildListen } from './listen.js';
 import { buildRead } from './weread.js';
 
-const TASKS = {
-  async hourly(env) {
-    const plays = await fetchPlays(env);
-    // MusicBrainz 偶尔出错不影响播放记录
-    const genres = await lookupGenres(env).catch((e) => ({ error: e.message }));
-    const listen = await buildListen(env);
-    await kvSet(env.DB, 'listen.json', JSON.stringify(listen));
-    return { ...plays, genres, total_plays: listen.plays };
-  },
-  async 'spotify-daily'(env) {
-    const snap = await snapshotTop(env);
-    const listen = await buildListen(env);
-    await kvSet(env.DB, 'listen.json', JSON.stringify(listen));
-    return { ...snap, plays: listen.plays, days: listen.daily.length, snapshots: listen.trend.dates.length };
-  },
-  async 'weread-daily'(env) {
-    const read = await buildRead(env);
-    await kvSet(env.DB, 'read.json', JSON.stringify(read));
-    return { hours: Math.round(read.total_s / 3600), days: read.daily.length };
-  },
-};
+async function cachedListen(db, readKv = kvGet) {
+  const raw = await readKv(db, 'listen.json');
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function createTasks(deps = {}) {
+  const {
+    fetchPlays: runFetchPlays = fetchPlays,
+    snapshotTop: runSnapshotTop = snapshotTop,
+    lookupGenres: runLookupGenres = lookupGenres,
+    buildListen: runBuildListen = buildListen,
+    buildRead: runBuildRead = buildRead,
+    kvGet: readKv = kvGet,
+    kvSet: writeKv = kvSet,
+    beijingDay: getBeijingDay = beijingDay,
+  } = deps;
+
+  return {
+    async hourly(env) {
+      const plays = await runFetchPlays(env);
+      // MusicBrainz 偶尔出错不影响播放记录
+      const genres = await runLookupGenres(env).catch((e) => ({ error: e.message }));
+      if (plays.added === 0 && (genres.found ?? 0) === 0) {
+        const cached = await cachedListen(env.DB, readKv);
+        if (cached && cached.until === getBeijingDay()) {
+          return { ...plays, genres, total_plays: cached.plays, rebuilt: false };
+        }
+      }
+      const listen = await runBuildListen(env);
+      await writeKv(env.DB, 'listen.json', JSON.stringify(listen));
+      return { ...plays, genres, total_plays: listen.plays, rebuilt: true };
+    },
+    async 'spotify-daily'(env) {
+      const snap = await runSnapshotTop(env);
+      if (snap.saved === false) {
+        const cached = await cachedListen(env.DB, readKv);
+        if (cached && cached.until === getBeijingDay()) {
+          return {
+            ...snap,
+            plays: cached.plays,
+            days: cached.daily?.length ?? 0,
+            snapshots: cached.trend?.dates?.length ?? 0,
+            rebuilt: false,
+          };
+        }
+      }
+      const listen = await runBuildListen(env);
+      await writeKv(env.DB, 'listen.json', JSON.stringify(listen));
+      return { ...snap, plays: listen.plays, days: listen.daily.length, snapshots: listen.trend.dates.length, rebuilt: true };
+    },
+    async 'weread-daily'(env) {
+      const read = await runBuildRead(env);
+      await writeKv(env.DB, 'read.json', JSON.stringify(read));
+      return { hours: Math.round(read.total_s / 3600), days: read.daily.length };
+    },
+  };
+}
+
+const TASKS = createTasks();
 
 const CRONS = { '10 * * * *': 'hourly', '20 16 * * *': 'spotify-daily', '30 16 * * *': 'weread-daily' };
 
